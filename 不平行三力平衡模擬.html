@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高中物理：不平行三力靜力平衡模擬器</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            min-height: 100vh;
+            overscroll-behavior: none;
+            padding: 16px;
+        }
+        .container {
+            max-width: 1240px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 20px;
+        }
+        @media (max-width: 960px) {
+            .container {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100% !important;
+            }
+        }
+        .main-area {
+            flex: 1;
+            min-width: 0;
+            width: 100%;
+        }
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            color: #111827;
+        }
+        .badge {
+            font-size: 12px;
+            font-weight: 600;
+            background-color: #e0e7ff;
+            color: #3730a3;
+            padding: 5px 12px;
+            border-radius: 999px;
+        }
+        .canvas-card {
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            margin-bottom: 14px;
+            width: 100%;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 600px;
+            touch-action: none;
+            user-select: none;
+        }
+        .info-card {
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid #e5e7eb;
+            padding: 14px 18px;
+            font-size: 14px;
+            line-height: 1.65;
+            color: #4b5563;
+        }
+        .info-card h3 {
+            font-size: 15px;
+            color: #111827;
+            margin-bottom: 6px;
+        }
+        .info-card ul {
+            padding-left: 20px;
+        }
+        .formula {
+            font-family: Consolas, monospace;
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #111827;
+            font-weight: 600;
+        }
+        .sidebar {
+            width: 330px;
+            flex-shrink: 0;
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .panel-box {
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid #e5e7eb;
+        }
+        .panel-stats { background: #f8fafc; border-color: #cbd5e1; }
+        .panel-pulley { background: #f3f4f6; border-color: #d1d5db; }
+        .panel-a { background: #eff6ff; border-color: #bfdbfe; }
+        .panel-b { background: #fffbeb; border-color: #fde68a; }
+        .panel-c { background: #f0fdf4; border-color: #bbf7d0; }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 700;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid rgba(0,0,0,0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status-tag {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .status-ok { background: #dcfce7; color: #15803d; }
+        .status-warn { background: #fef3c7; color: #b45309; }
+        .status-err { background: #fee2e2; color: #b91c1c; }
+        .status-drag { background: #dbeafe; color: #1d4ed8; }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+        .mono {
+            font-family: Consolas, monospace;
+            font-weight: 700;
+        }
+        .tension-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 4px;
+            text-align: center;
+            margin: 8px 0;
+            font-size: 12px;
+        }
+        .control-item {
+            margin-bottom: 8px;
+        }
+        .control-item:last-child {
+            margin-bottom: 0;
+        }
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 3px;
+            color: #374151;
+        }
+        .control-val {
+            font-weight: 700;
+            font-family: Consolas, monospace;
+        }
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #4f46e5;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            color: #374151;
+        }
+        .btn-reset {
+            background: #4f46e5;
+            color: #ffffff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-reset:hover {
+            background: #4338ca;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左側：模擬畫布與說明 -->
+        <div class="main-area">
+            <div class="header">
+                <h1>高中物理：不平行三力靜力平衡模擬</h1>
+                <span class="badge">忽略摩擦力與繩重 ｜ 真實牛頓力學積分 (g = 9.8 m/s²)</span>
+            </div>
+
+            <div class="canvas-card" id="canvasContainer">
+                <canvas id="simCanvas"></canvas>
+            </div>
+
+            <div class="info-card">
+                <h3>操作與物理觀察重點：</h3>
+                <ul>
+                    <li><strong>滑鼠水平拖曳滑輪</strong>：直接按住畫布上的<strong>左滑輪或右滑輪</strong>左右拉動，觀察滑輪位置改變時，在忽略摩擦力且繩長足夠的情況下，系統達靜力平衡時的三力夾角維持不變。</li>
+                    <li><strong>擾動與恢復平衡</strong>：按住<strong>紅色結點</strong>或<strong>甲、乙、丙重物</strong>拖曳後放開，系統會依據結點淨力自然擺盪並收斂回靜力平衡位置。</li>
+                    <li><strong>拉密定理驗證</strong>：平衡時滿足 <span class="formula">T甲 / sinθ右 = T乙 / sinθ頂 = T丙 / sinθ左</span>。</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 右側：數據與控制面板 -->
+        <div class="sidebar">
+            <!-- 即時數據 -->
+            <div class="panel-box panel-stats">
+                <div class="panel-title">
+                    <span>即時力學數據</span>
+                    <span id="statusTag" class="status-tag status-ok">已達靜力平衡</span>
+                </div>
+                <div class="stat-row">
+                    <span>結點淨力 (合力)：</span>
+                    <span id="netForceVal" class="mono" style="color:#15803d;">0.00 N</span>
+                </div>
+                <div class="tension-grid">
+                    <div>
+                        <div style="color:#64748b;">T<sub>甲</sub></div>
+                        <div id="tAVal" class="mono" style="color:#1d4ed8;">98.0 N</div>
+                    </div>
+                    <div>
+                        <div style="color:#64748b;">T<sub>乙</sub></div>
+                        <div id="tBVal" class="mono" style="color:#b45309;">117.6 N</div>
+                    </div>
+                    <div>
+                        <div style="color:#64748b;">T<sub>丙</sub></div>
+                        <div id="tCVal" class="mono" style="color:#15803d;">98.0 N</div>
+                    </div>
+                </div>
+                <div class="stat-row">
+                    <span>左夾角 (理論 / 實際)：</span>
+                    <span id="angLeftVal" class="mono" style="color:#047857;">-- / --</span>
+                </div>
+                <div class="stat-row">
+                    <span>右夾角 (理論 / 實際)：</span>
+                    <span id="angRightVal" class="mono" style="color:#1d4ed8;">-- / --</span>
+                </div>
+                <div class="stat-row" style="margin-bottom:0;">
+                    <span>頂夾角 (理論 / 實際)：</span>
+                    <span id="angTopVal" class="mono" style="color:#dc2626;">-- / --</span>
+                </div>
+            </div>
+
+            <!-- 顯示開關與重設 -->
+            <div class="toolbar">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="showVectors" checked>
+                    顯示三力向量箭頭
+                </label>
+                <button class="btn-reset" id="resetBtn">重設預設值</button>
+            </div>
+
+            <!-- 滑輪裝置設置 -->
+            <div class="panel-box panel-pulley">
+                <div class="panel-title">滑輪位置設置（可直接拖曳滑輪）</div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>滑輪水平間距 (cm)</span>
+                        <span id="valGap" class="control-val">360</span>
+                    </div>
+                    <input type="range" id="sliderGap" min="110" max="620" value="360">
+                </div>
+                <div class="grid-2">
+                    <div class="control-item">
+                        <div class="control-label">
+                            <span>左輪高度</span>
+                            <span id="valLy" class="control-val">60</span>
+                        </div>
+                        <input type="range" id="sliderLy" min="30" max="180" value="60">
+                    </div>
+                    <div class="control-item">
+                        <div class="control-label">
+                            <span>右輪高度</span>
+                            <span id="valRy" class="control-val">60</span>
+                        </div>
+                        <input type="range" id="sliderRy" min="30" max="180" value="60">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 重物甲 -->
+            <div class="panel-box panel-a">
+                <div class="panel-title" style="color:#1e3a8a;">重物 甲 (左側)</div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>質量 (kg)</span>
+                        <span id="valMassA" class="control-val" style="color:#1d4ed8;">10</span>
+                    </div>
+                    <input type="range" id="sliderMassA" min="1" max="40" value="10">
+                </div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>繩索總長 (cm)</span>
+                        <span id="valRopeA" class="control-val">460</span>
+                    </div>
+                    <input type="range" id="sliderRopeA" min="280" max="680" value="460">
+                </div>
+            </div>
+
+            <!-- 重物乙 -->
+            <div class="panel-box panel-b">
+                <div class="panel-title" style="color:#78350f;">重物 乙 (中央)</div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>質量 (kg)</span>
+                        <span id="valMassB" class="control-val" style="color:#b45309;">12</span>
+                    </div>
+                    <input type="range" id="sliderMassB" min="1" max="40" value="12">
+                </div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>懸繩長度 (cm)</span>
+                        <span id="valRopeB" class="control-val">90</span>
+                    </div>
+                    <input type="range" id="sliderRopeB" min="40" max="220" value="90">
+                </div>
+            </div>
+
+            <!-- 重物丙 -->
+            <div class="panel-box panel-c">
+                <div class="panel-title" style="color:#14532d;">重物 丙 (右側)</div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>質量 (kg)</span>
+                        <span id="valMassC" class="control-val" style="color:#15803d;">10</span>
+                    </div>
+                    <input type="range" id="sliderMassC" min="1" max="40" value="10">
+                </div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>繩索總長 (cm)</span>
+                        <span id="valRopeC" class="control-val">460</span>
+                    </div>
+                    <input type="range" id="sliderRopeC" min="280" max="680" value="460">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const canvas = document.getElementById('simCanvas');
+            const container = document.getElementById('canvasContainer');
+            const ctx = canvas.getContext('2d');
+
+            // 物理常數
+            const G = 9.8; // 重力加速度 (m/s^2)
+            const CEILING_Y = 50;
+            const PULLEY_R = 28;
+            const MIN_DROP_MARGIN = 22;
+            const CANVAS_H = 600;
+
+            // 模擬參數狀態
+            const state = {
+                massA: 10,
+                massB: 12,
+                massC: 10,
+                ropeTotalLenA: 460,
+                ropeTotalLenC: 460,
+                ropeLenB: 90,
+                leftOffsetX: -180,
+                rightOffsetX: 180,
+                leftSuspensionLen: 60,
+                rightSuspensionLen: 60,
+                showVectors: true
+            };
+
+            // 結點動態物理狀態
+            const knot = { x: 400, y: 240, vx: 0, vy: 0 };
+            let pulleyPos = { lx: 220, ly: 110, rx: 580, ry: 110, centerX: 400, width: 800 };
+            let weightHitBoxes = {};
+            const drag = { isDragging: false, target: null, startX: 0, startY: 0 };
+
+            // UI 元素參照
+            const ui = {
+                statusTag: document.getElementById('statusTag'),
+                netForceVal: document.getElementById('netForceVal'),
+                tAVal: document.getElementById('tAVal'),
+                tBVal: document.getElementById('tBVal'),
+                tCVal: document.getElementById('tCVal'),
+                angLeftVal: document.getElementById('angLeftVal'),
+                angRightVal: document.getElementById('angRightVal'),
+                angTopVal: document.getElementById('angTopVal'),
+                sliderGap: document.getElementById('sliderGap'),
+                valGap: document.getElementById('valGap'),
+                sliderLy: document.getElementById('sliderLy'),
+                valLy: document.getElementById('valLy'),
+                sliderRy: document.getElementById('sliderRy'),
+                valRy: document.getElementById('valRy'),
+                sliderMassA: document.getElementById('sliderMassA'),
+                valMassA: document.getElementById('valMassA'),
+                sliderRopeA: document.getElementById('sliderRopeA'),
+                valRopeA: document.getElementById('valRopeA'),
+                sliderMassB: document.getElementById('sliderMassB'),
+                valMassB: document.getElementById('valMassB'),
+                sliderRopeB: document.getElementById('sliderRopeB'),
+                valRopeB: document.getElementById('valRopeB'),
+                sliderMassC: document.getElementById('sliderMassC'),
+                valMassC: document.getElementById('valMassC'),
+                sliderRopeC: document.getElementById('sliderRopeC'),
+                valRopeC: document.getElementById('valRopeC'),
+                showVectors: document.getElementById('showVectors'),
+                resetBtn: document.getElementById('resetBtn')
+            };
+
+            function syncSlidersToUI() {
+                const gap = Math.round(state.rightOffsetX - state.leftOffsetX);
+                ui.sliderGap.value = gap;
+                ui.valGap.textContent = gap;
+                ui.sliderLy.value = state.leftSuspensionLen;
+                ui.valLy.textContent = state.leftSuspensionLen;
+                ui.sliderRy.value = state.rightSuspensionLen;
+                ui.valRy.textContent = state.rightSuspensionLen;
+
+                ui.sliderMassA.value = state.massA;
+                ui.valMassA.textContent = state.massA;
+                ui.sliderRopeA.value = state.ropeTotalLenA;
+                ui.valRopeA.textContent = state.ropeTotalLenA;
+
+                ui.sliderMassB.value = state.massB;
+                ui.valMassB.textContent = state.massB;
+                ui.sliderRopeB.value = state.ropeLenB;
+                ui.valRopeB.textContent = state.ropeLenB;
+
+                ui.sliderMassC.value = state.massC;
+                ui.valMassC.textContent = state.massC;
+                ui.sliderRopeC.value = state.ropeTotalLenC;
+                ui.valRopeC.textContent = state.ropeTotalLenC;
+
+                ui.tAVal.textContent = (state.massA * G).toFixed(1) + ' N';
+                ui.tBVal.textContent = (state.massB * G).toFixed(1) + ' N';
+                ui.tCVal.textContent = (state.massC * G).toFixed(1) + ' N';
+            }
+
+            // 綁定滑桿事件
+            ui.sliderGap.addEventListener('input', (e) => {
+                const newGap = Number(e.target.value);
+                const mid = (state.leftOffsetX + state.rightOffsetX) / 2;
+                state.leftOffsetX = Math.round(mid - newGap / 2);
+                state.rightOffsetX = Math.round(mid + newGap / 2);
+                ui.valGap.textContent = newGap;
+            });
+            ui.sliderLy.addEventListener('input', (e) => {
+                state.leftSuspensionLen = Number(e.target.value);
+                ui.valLy.textContent = state.leftSuspensionLen;
+            });
+            ui.sliderRy.addEventListener('input', (e) => {
+                state.rightSuspensionLen = Number(e.target.value);
+                ui.valRy.textContent = state.rightSuspensionLen;
+            });
+            ui.sliderMassA.addEventListener('input', (e) => {
+                state.massA = Number(e.target.value);
+                syncSlidersToUI();
+            });
+            ui.sliderRopeA.addEventListener('input', (e) => {
+                state.ropeTotalLenA = Number(e.target.value);
+                ui.valRopeA.textContent = state.ropeTotalLenA;
+            });
+            ui.sliderMassB.addEventListener('input', (e) => {
+                state.massB = Number(e.target.value);
+                syncSlidersToUI();
+            });
+            ui.sliderRopeB.addEventListener('input', (e) => {
+                state.ropeLenB = Number(e.target.value);
+                ui.valRopeB.textContent = state.ropeLenB;
+            });
+            ui.sliderMassC.addEventListener('input', (e) => {
+                state.massC = Number(e.target.value);
+                syncSlidersToUI();
+            });
+            ui.sliderRopeC.addEventListener('input', (e) => {
+                state.ropeTotalLenC = Number(e.target.value);
+                ui.valRopeC.textContent = state.ropeTotalLenC;
+            });
+            ui.showVectors.addEventListener('change', (e) => {
+                state.showVectors = e.target.checked;
+            });
+            ui.resetBtn.addEventListener('click', () => {
+                state.massA = 10;
+                state.massB = 12;
+                state.massC = 10;
+                state.ropeTotalLenA = 460;
+                state.ropeTotalLenC = 460;
+                state.ropeLenB = 90;
+                state.leftOffsetX = -180;
+                state.rightOffsetX = 180;
+                state.leftSuspensionLen = 60;
+                state.rightSuspensionLen = 60;
+                knot.x = pulleyPos.centerX;
+                knot.y = 240;
+                knot.vx = 0;
+                knot.vy = 0;
+                syncSlidersToUI();
+            });
+
+            // --- 幾何與物理輔助函數 ---
+            function getPulleyTangent(px, py, cx, cy, r, side) {
+                const dx = px - cx;
+                const dy = py - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist <= r + 1) {
+                    const fallbackAngle = side === 'left' ? -Math.PI / 4 : -3 * Math.PI / 4;
+                    return {
+                        x: cx + r * Math.cos(fallbackAngle),
+                        y: cy + r * Math.sin(fallbackAngle),
+                        theta: fallbackAngle
+                    };
+                }
+                const angleCtoP = Math.atan2(dy, dx);
+                const angleOffset = Math.acos(r / dist);
+                const theta = side === 'left' ? angleCtoP - angleOffset : angleCtoP + angleOffset;
+                return {
+                    x: cx + r * Math.cos(theta),
+                    y: cy + r * Math.sin(theta),
+                    theta: theta
+                };
+            }
+
+            function getConsumedRopeLength(kx, ky, cx, cy, r, side, tangent) {
+                const straightLen = Math.hypot(tangent.x - kx, tangent.y - ky);
+                const twoPi = Math.PI * 2;
+                let arcAngle = 0;
+                if (side === 'left') {
+                    arcAngle = ((tangent.theta - Math.PI) % twoPi + twoPi) % twoPi;
+                } else {
+                    arcAngle = ((0 - tangent.theta) % twoPi + twoPi) % twoPi;
+                }
+                return straightLen + r * arcAngle;
+            }
+
+            function getVectorAngle(v1x, v1y, v2x, v2y) {
+                const dot = v1x * v2x + v1y * v2y;
+                const mag1 = Math.hypot(v1x, v1y);
+                const mag2 = Math.hypot(v2x, v2y);
+                if (mag1 === 0 || mag2 === 0) return 0;
+                return Math.acos(Math.max(-1, Math.min(1, dot / (mag1 * mag2))));
+            }
+
+            function applyConstraints(lx, ly, rx, ry) {
+                let hitLimit = false;
+                for (let iter = 0; iter < 4; iter++) {
+                    if (knot.y < CEILING_Y + 12) {
+                        knot.y = CEILING_Y + 12;
+                        if (knot.vy < 0) knot.vy = 0;
+                    }
+                    if (knot.y > CANVAS_H - 70) {
+                        knot.y = CANVAS_H - 70;
+                        if (knot.vy > 0) knot.vy = 0;
+                    }
+
+                    // 避免結點進入滑輪圓內
+                    const centers = [[lx, ly], [rx, ry]];
+                    for (let i = 0; i < centers.length; i++) {
+                        const cx = centers[i][0], cy = centers[i][1];
+                        const dx = knot.x - cx, dy = knot.y - cy;
+                        const dist = Math.hypot(dx, dy);
+                        const minDist = PULLEY_R + 10;
+                        if (dist < minDist) {
+                            const nx = dist > 0.001 ? dx / dist : 0;
+                            const ny = dist > 0.001 ? dy / dist : 1;
+                            knot.x = cx + nx * minDist;
+                            knot.y = cy + ny * minDist;
+                        }
+                    }
+
+                    // 左繩總長約束
+                    const tL = getPulleyTangent(knot.x, knot.y, lx, ly, PULLEY_R, 'left');
+                    const consumedA = getConsumedRopeLength(knot.x, knot.y, lx, ly, PULLEY_R, 'left', tL);
+                    const maxA = state.ropeTotalLenA - MIN_DROP_MARGIN;
+                    if (consumedA > maxA) {
+                        hitLimit = true;
+                        const excess = consumedA - maxA;
+                        const dx = tL.x - knot.x, dy = tL.y - knot.y;
+                        const len = Math.hypot(dx, dy) || 1;
+                        const ux = dx / len, uy = dy / len;
+                        knot.x += ux * excess;
+                        knot.y += uy * excess;
+                        const vDot = knot.vx * ux + knot.vy * uy;
+                        if (vDot < 0) {
+                            knot.vx -= vDot * ux;
+                            knot.vy -= vDot * uy;
+                        }
+                    }
+
+                    // 右繩總長約束
+                    const tR = getPulleyTangent(knot.x, knot.y, rx, ry, PULLEY_R, 'right');
+                    const consumedC = getConsumedRopeLength(knot.x, knot.y, rx, ry, PULLEY_R, 'right', tR);
+                    const maxC = state.ropeTotalLenC - MIN_DROP_MARGIN;
+                    if (consumedC > maxC) {
+                        hitLimit = true;
+                        const excess = consumedC - maxC;
+                        const dx = tR.x - knot.x, dy = tR.y - knot.y;
+                        const len = Math.hypot(dx, dy) || 1;
+                        const ux = dx / len, uy = dy / len;
+                        knot.x += ux * excess;
+                        knot.y += uy * excess;
+                        const vDot = knot.vx * ux + knot.vy * uy;
+                        if (vDot < 0) {
+                            knot.vx -= vDot * ux;
+                            knot.vy -= vDot * uy;
+                        }
+                    }
+                }
+                return hitLimit;
+            }
+
+            // --- 滑鼠與觸控互動 ---
+            function checkHit(x, y) {
+                const hitR = PULLEY_R + 12;
+                if (Math.hypot(x - pulleyPos.lx, y - pulleyPos.ly) <= hitR) return 'pulleyL';
+                if (Math.hypot(x - pulleyPos.rx, y - pulleyPos.ry) <= hitR) return 'pulleyR';
+                if (Math.hypot(x - knot.x, y - knot.y) <= 16) return 'knot';
+
+                const keys = Object.keys(weightHitBoxes);
+                for (let i = 0; i < keys.length; i++) {
+                    const k = keys[i];
+                    const b = weightHitBoxes[k];
+                    if (x >= b.x - b.s / 2 && x <= b.x + b.s / 2 && y >= b.y && y <= b.y + b.s) {
+                        return k;
+                    }
+                }
+                return null;
+            }
+
+            canvas.addEventListener('pointerdown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const hit = checkHit(x, y);
+                if (hit) {
+                    canvas.setPointerCapture(e.pointerId);
+                    drag.isDragging = true;
+                    drag.target = hit;
+                    drag.startX = x;
+                    drag.startY = y;
+                    if (hit !== 'pulleyL' && hit !== 'pulleyR') {
+                        knot.vx = 0;
+                        knot.vy = 0;
+                    }
+                    canvas.style.cursor = (hit === 'pulleyL' || hit === 'pulleyR') ? 'ew-resize' : 'grabbing';
+                }
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                if (drag.isDragging) {
+                    const deltaX = x - drag.startX;
+                    const deltaY = y - drag.startY;
+                    drag.startX = x;
+                    drag.startY = y;
+
+                    const maxOffset = Math.max(120, pulleyPos.width / 2 - PULLEY_R - 55);
+
+                    if (drag.target === 'pulleyL') {
+                        state.leftOffsetX = Math.round(Math.max(-maxOffset, Math.min(state.rightOffsetX - 100, x - pulleyPos.centerX)));
+                        const gap = Math.round(state.rightOffsetX - state.leftOffsetX);
+                        ui.sliderGap.value = gap;
+                        ui.valGap.textContent = gap;
+                    } else if (drag.target === 'pulleyR') {
+                        state.rightOffsetX = Math.round(Math.min(maxOffset, Math.max(state.leftOffsetX + 100, x - pulleyPos.centerX)));
+                        const gap = Math.round(state.rightOffsetX - state.leftOffsetX);
+                        ui.sliderGap.value = gap;
+                        ui.valGap.textContent = gap;
+                    } else if (drag.target === 'knot' || drag.target === 'B') {
+                        knot.x += deltaX;
+                        knot.y += deltaY;
+                        knot.vx = 0;
+                        knot.vy = 0;
+                    } else if (drag.target === 'A') {
+                        const dx = knot.x - pulleyPos.lx, dy = knot.y - pulleyPos.ly;
+                        const dist = Math.hypot(dx, dy) || 1;
+                        knot.x += (dx / dist) * (-deltaY);
+                        knot.y += (dy / dist) * (-deltaY);
+                        knot.vx = 0;
+                        knot.vy = 0;
+                    } else if (drag.target === 'C') {
+                        const dx = knot.x - pulleyPos.rx, dy = knot.y - pulleyPos.ry;
+                        const dist = Math.hypot(dx, dy) || 1;
+                        knot.x += (dx / dist) * (-deltaY);
+                        knot.y += (dy / dist) * (-deltaY);
+                        knot.vx = 0;
+                        knot.vy = 0;
+                    }
+                } else {
+                    const hit = checkHit(x, y);
+                    if (hit === 'pulleyL' || hit === 'pulleyR') {
+                        canvas.style.cursor = 'ew-resize';
+                    } else if (hit) {
+                        canvas.style.cursor = 'grab';
+                    } else {
+                        canvas.style.cursor = 'default';
+                    }
+                }
+            });
+
+            function endDrag(e) {
+                if (drag.isDragging) {
+                    const wasPulley = (drag.target === 'pulleyL' || drag.target === 'pulleyR');
+                    drag.isDragging = false;
+                    drag.target = null;
+                    canvas.style.cursor = wasPulley ? 'ew-resize' : 'grab';
+                    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+                }
+            }
+            canvas.addEventListener('pointerup', endDrag);
+            canvas.addEventListener('pointercancel', endDrag);
+
+            // --- 繪圖輔助函數 ---
+            function drawArrow(x1, y1, x2, y2, color) {
+                const headLen = 11;
+                const angle = Math.atan2(y2 - y1, x2 - x1);
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.fillStyle = color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+                ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawBanner(cx, cy, text, bgColor) {
+                ctx.save();
+                ctx.font = 'bold 14px "Microsoft JhengHei", sans-serif';
+                const textW = ctx.measureText(text).width + 36;
+                const bx = cx - textW / 2, by = cy - 18, bw = textW, bh = 36;
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(bx, by, bw, bh);
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, cx, cy);
+                ctx.restore();
+            }
+
+            function drawEnvironment(width, lx, rx, ly, ry) {
+                ctx.fillStyle = '#f3f4f6';
+                ctx.fillRect(0, 0, width, CEILING_Y);
+
+                ctx.strokeStyle = '#9ca3af';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                for (let i = 0; i < width + 20; i += 20) {
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i - 15, CEILING_Y);
+                }
+                ctx.stroke();
+
+                // 水平滑軌
+                ctx.strokeStyle = '#374151';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(0, CEILING_Y);
+                ctx.lineTo(width, CEILING_Y);
+                ctx.stroke();
+
+                // 左右滑塊與支架
+                const items = [[lx, ly], [rx, ry]];
+                for (let i = 0; i < items.length; i++) {
+                    const px = items[i][0], py = items[i][1];
+                    ctx.fillStyle = '#1f2937';
+                    ctx.fillRect(px - 18, CEILING_Y - 6, 36, 12);
+                    ctx.strokeStyle = '#4b5563';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(px, CEILING_Y + 6);
+                    ctx.lineTo(px, py);
+                    ctx.stroke();
+                }
+            }
+
+            function drawPulley(x, y, r, isActive) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.setLineDash([]);
+
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fillStyle = isActive ? '#3b82f6' : '#60a5fa';
+                ctx.fill();
+                ctx.lineWidth = isActive ? 3 : 2.5;
+                ctx.strokeStyle = '#1e3a8a';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, 0, r - 5, 0, Math.PI * 2);
+                ctx.strokeStyle = '#dbeafe';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e3a8a';
+                ctx.fill();
+
+                ctx.fillStyle = isActive ? '#1d4ed8' : '#334155';
+                ctx.font = 'bold 11px "Microsoft JhengHei", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('◀ 拖曳 ▶', 0, -r - 10);
+                ctx.restore();
+            }
+
+            function drawWeight(x, y, label, mass, tag) {
+                const s = 44 + Math.sqrt(mass) * 3.6;
+                weightHitBoxes[tag] = { x: x, y: y, s: s };
+
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#374151';
+                ctx.fill();
+
+                ctx.fillStyle = tag === 'A' ? '#dbeafe' : tag === 'B' ? '#fef3c7' : '#dcfce7';
+                ctx.strokeStyle = tag === 'A' ? '#1e40af' : tag === 'B' ? '#92400e' : '#166534';
+                ctx.lineWidth = 2;
+                ctx.fillRect(x - s / 2, y, s, s);
+                ctx.strokeRect(x - s / 2, y, s, s);
+
+                ctx.fillStyle = '#111827';
+                ctx.font = 'bold 15px "Microsoft JhengHei", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, x, y + s / 2 - 11);
+
+                ctx.font = 'bold 18px Consolas, sans-serif';
+                ctx.fillText(mass + 'kg', x, y + s / 2 + 12);
+            }
+
+            function drawAngles(kx, ky, tL, tR) {
+                const arcR = 44;
+                const labelR = 68;
+                const vLx = tL.x - kx, vLy = tL.y - ky;
+                const vRx = tR.x - kx, vRy = tR.y - ky;
+                const vDx = 0, vDy = 1;
+
+                const visAngA = Math.atan2(vLy, vLx);
+                const visAngC = Math.atan2(vRy, vRx);
+                const visAngB = Math.PI / 2;
+
+                const realAngleTop = getVectorAngle(vLx, vLy, vRx, vRy);
+                const realAngleLeft = getVectorAngle(vLx, vLy, vDx, vDy);
+                const realAngleRight = getVectorAngle(vRx, vRy, vDx, vDy);
+
+                const normAngle = (a) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                const midCCW = (start, end) => start - normAngle(start - end) / 2;
+                const toDegText = (rad) => Math.round(rad * 180 / Math.PI) + '°';
+
+                ctx.save();
+                ctx.lineWidth = 2;
+                ctx.font = 'bold 15px Consolas, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.setLineDash([4, 4]);
+
+                // 頂角
+                ctx.beginPath();
+                ctx.strokeStyle = '#ef4444';
+                ctx.arc(kx, ky, arcR, visAngC, visAngA, true);
+                ctx.stroke();
+                const midTop = midCCW(visAngC, visAngA);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillText(toDegText(realAngleTop), kx + Math.cos(midTop) * labelR, ky + Math.sin(midTop) * labelR);
+
+                // 左角
+                ctx.beginPath();
+                ctx.strokeStyle = '#059669';
+                ctx.arc(kx, ky, arcR, visAngA, visAngB, true);
+                ctx.stroke();
+                const midLeft = midCCW(visAngA, visAngB);
+                ctx.fillStyle = '#047857';
+                ctx.fillText(toDegText(realAngleLeft), kx + Math.cos(midLeft) * labelR, ky + Math.sin(midLeft) * labelR);
+
+                // 右角
+                ctx.beginPath();
+                ctx.strokeStyle = '#2563eb';
+                ctx.arc(kx, ky, arcR, visAngB, visAngC, true);
+                ctx.stroke();
+                const midRight = midCCW(visAngB, visAngC);
+                ctx.fillStyle = '#1d4ed8';
+                ctx.fillText(toDegText(realAngleRight), kx + Math.cos(midRight) * labelR, ky + Math.sin(midRight) * labelR);
+
+                ctx.restore();
+                return { top: realAngleTop, left: realAngleLeft, right: realAngleRight };
+            }
+
+            // 初始化結點到畫布中央
+            const initW = container.clientWidth || 800;
+            knot.x = initW / 2;
+            knot.y = 240;
+            syncSlidersToUI();
+
+            // --- 主物理與繪圖迴圈 ---
+            let frameCount = 0;
+            function loop() {
+                const width = container.clientWidth || 800;
+                const dpr = window.devicePixelRatio || 1;
+                if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(CANVAS_H * dpr)) {
+                    canvas.width = Math.round(width * dpr);
+                    canvas.height = Math.round(CANVAS_H * dpr);
+                    canvas.style.width = width + 'px';
+                    canvas.style.height = CANVAS_H + 'px';
+                }
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const centerX = width / 2;
+                const minX = PULLEY_R + 55;
+                const maxX = width - PULLEY_R - 55;
+                const lx = Math.max(minX, Math.min(maxX - 100, centerX + state.leftOffsetX));
+                const rx = Math.min(maxX, Math.max(lx + 100, centerX + state.rightOffsetX));
+                const ly = CEILING_Y + state.leftSuspensionLen;
+                const ry = CEILING_Y + state.rightSuspensionLen;
+
+                pulleyPos = { lx: lx, ly: ly, rx: rx, ry: ry, centerX: centerX, width: width };
+
+                // 物理積分 (當未拖曳結點或重物時執行)
+                const isDraggingKnotOrWeight = drag.isDragging && drag.target !== 'pulleyL' && drag.target !== 'pulleyR';
+                let ropeLimitHit = false;
+
+                if (!isDraggingKnotOrWeight) {
+                    const subSteps = 6;
+                    const dt = 0.22;
+                    const damping = 0.945;
+                    const totalMass = state.massA + state.massB + state.massC;
+
+                    for (let s = 0; s < subSteps; s++) {
+                        const tL = getPulleyTangent(knot.x, knot.y, lx, ly, PULLEY_R, 'left');
+                        const tR = getPulleyTangent(knot.x, knot.y, rx, ry, PULLEY_R, 'right');
+
+                        const dLx = tL.x - knot.x, dLy = tL.y - knot.y;
+                        const lenL = Math.hypot(dLx, dLy) || 1;
+                        const fAx = (dLx / lenL) * (state.massA * G);
+                        const fAy = (dLy / lenL) * (state.massA * G);
+
+                        const dRx = tR.x - knot.x, dRy = tR.y - knot.y;
+                        const lenR = Math.hypot(dRx, dRy) || 1;
+                        const fCx = (dRx / lenR) * (state.massC * G);
+                        const fCy = (dRy / lenR) * (state.massC * G);
+
+                        const netFx = fAx + fCx;
+                        const netFy = fAy + fCy + state.massB * G;
+
+                        knot.vx = (knot.vx + (netFx / totalMass) * dt) * damping;
+                        knot.vy = (knot.vy + (netFy / totalMass) * dt) * damping;
+
+                        const spd = Math.hypot(knot.vx, knot.vy);
+                        if (spd > 25) {
+                            knot.vx = (knot.vx / spd) * 25;
+                            knot.vy = (knot.vy / spd) * 25;
+                        }
+
+                        knot.x += knot.vx * dt;
+                        knot.y += knot.vy * dt;
+
+                        if (applyConstraints(lx, ly, rx, ry)) {
+                            ropeLimitHit = true;
+                        }
+                    }
+                } else {
+                    ropeLimitHit = applyConstraints(lx, ly, rx, ry);
+                }
+
+                // 開始繪製
+                ctx.clearRect(0, 0, width, CANVAS_H);
+                drawEnvironment(width, lx, rx, ly, ry);
+
+                const tL = getPulleyTangent(knot.x, knot.y, lx, ly, PULLEY_R, 'left');
+                const tR = getPulleyTangent(knot.x, knot.y, rx, ry, PULLEY_R, 'right');
+
+                const consumedA = getConsumedRopeLength(knot.x, knot.y, lx, ly, PULLEY_R, 'left', tL);
+                const dropLenA = Math.max(MIN_DROP_MARGIN, state.ropeTotalLenA - consumedA);
+                const consumedC = getConsumedRopeLength(knot.x, knot.y, rx, ry, PULLEY_R, 'right', tR);
+                const dropLenC = Math.max(MIN_DROP_MARGIN, state.ropeTotalLenC - consumedC);
+
+                // 繪製繩索
+                ctx.setLineDash([]);
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#374151';
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // 中央繩
+                ctx.beginPath();
+                ctx.moveTo(knot.x, knot.y);
+                ctx.lineTo(knot.x, knot.y + state.ropeLenB);
+                ctx.stroke();
+
+                // 左側繩
+                const dropAX = lx - PULLEY_R;
+                ctx.beginPath();
+                ctx.moveTo(knot.x, knot.y);
+                ctx.lineTo(tL.x, tL.y);
+                ctx.arc(lx, ly, PULLEY_R, tL.theta, Math.PI, true);
+                ctx.lineTo(dropAX, ly + dropLenA);
+                ctx.stroke();
+
+                // 右側繩
+                const dropCX = rx + PULLEY_R;
+                ctx.beginPath();
+                ctx.moveTo(knot.x, knot.y);
+                ctx.lineTo(tR.x, tR.y);
+                ctx.arc(rx, ry, PULLEY_R, tR.theta, 0, false);
+                ctx.lineTo(dropCX, ry + dropLenC);
+                ctx.stroke();
+
+                // 繪製滑輪
+                drawPulley(lx, ly, PULLEY_R, drag.target === 'pulleyL');
+                drawPulley(rx, ry, PULLEY_R, drag.target === 'pulleyR');
+
+                // 繪製角度
+                const currentAngles = drawAngles(knot.x, knot.y, tL, tR);
+
+                // 繪製三力向量箭頭
+                const lenL = Math.hypot(tL.x - knot.x, tL.y - knot.y) || 1;
+                const lenR = Math.hypot(tR.x - knot.x, tR.y - knot.y) || 1;
+                if (state.showVectors) {
+                    const vecScale = 4.2;
+                    drawArrow(knot.x, knot.y, knot.x + ((tL.x - knot.x) / lenL) * state.massA * vecScale, knot.y + ((tL.y - knot.y) / lenL) * state.massA * vecScale, '#2563eb');
+                    drawArrow(knot.x, knot.y, knot.x + ((tR.x - knot.x) / lenR) * state.massC * vecScale, knot.y + ((tR.y - knot.y) / lenR) * state.massC * vecScale, '#16a34a');
+                    drawArrow(knot.x, knot.y, knot.x, knot.y + state.massB * vecScale, '#d97706');
+                }
+
+                // 繪製結點圓珠
+                ctx.beginPath();
+                ctx.arc(knot.x, knot.y, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#dc2626';
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // 繪製三個重物
+                weightHitBoxes = {};
+                drawWeight(knot.x, knot.y + state.ropeLenB, '乙', state.massB, 'B');
+                drawWeight(dropAX, ly + dropLenA, '甲', state.massA, 'A');
+                drawWeight(dropCX, ry + dropLenC, '丙', state.massC, 'C');
+
+                // 檢查平衡條件與顯示警告
+                const isTriangleValid = (state.massA + state.massC > state.massB) &&
+                                        (state.massA + state.massB > state.massC) &&
+                                        (state.massB + state.massC > state.massA);
+
+                if (!isTriangleValid) {
+                    drawBanner(width / 2, CANVAS_H - 32, '⚠ 無法達成靜力平衡（三力不滿足任意兩力和大於第三力）', 'rgba(220, 38, 38, 0.92)');
+                } else if (ropeLimitHit) {
+                    drawBanner(width / 2, CANVAS_H - 32, '⚠ 受限於繩索總長，重物已抵住滑輪極限位置（請加長繩索或縮小間距）', 'rgba(217, 119, 6, 0.92)');
+                }
+
+                // 每 4 幀更新右側力學數據面板
+                frameCount++;
+                if (frameCount % 4 === 0) {
+                    const netFx = ((tL.x - knot.x) / lenL) * (state.massA * G) + ((tR.x - knot.x) / lenR) * (state.massC * G);
+                    const netFy = ((tL.y - knot.y) / lenL) * (state.massA * G) + ((tR.y - knot.y) / lenR) * (state.massC * G) + (state.massB * G);
+                    const netForce = Math.hypot(netFx, netFy);
+                    const speed = Math.hypot(knot.vx, knot.vy);
+                    const isBalanced = isTriangleValid && !ropeLimitHit && !drag.isDragging && netForce < 0.8 && speed < 0.35;
+
+                    ui.netForceVal.textContent = netForce.toFixed(2) + ' N';
+                    ui.netForceVal.style.color = isBalanced ? '#15803d' : '#b45309';
+
+                    if (isBalanced) {
+                        ui.statusTag.textContent = '已達靜力平衡';
+                        ui.statusTag.className = 'status-tag status-ok';
+                    } else if (!isTriangleValid) {
+                        ui.statusTag.textContent = '無法平衡';
+                        ui.statusTag.className = 'status-tag status-err';
+                    } else if (drag.isDragging) {
+                        ui.statusTag.textContent = '外力拖曳中';
+                        ui.statusTag.className = 'status-tag status-drag';
+                    } else {
+                        ui.statusTag.textContent = '運動平衡中';
+                        ui.statusTag.className = 'status-tag status-warn';
+                    }
+
+                    const toDeg = (r) => isNaN(r) ? '--' : Math.round(r * 180 / Math.PI) + '°';
+                    if (isTriangleValid) {
+                        const cosAlpha = -(state.massA * state.massA + state.massB * state.massB - state.massC * state.massC) / (2 * state.massA * state.massB);
+                        const cosGamma = -(state.massC * state.massC + state.massB * state.massB - state.massA * state.massA) / (2 * state.massC * state.massB);
+                        const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+                        const gamma = Math.acos(Math.max(-1, Math.min(1, cosGamma)));
+                        const topTh = 2 * Math.PI - alpha - gamma;
+                        ui.angLeftVal.textContent = toDeg(alpha) + ' / ' + toDeg(currentAngles.left);
+                        ui.angRightVal.textContent = toDeg(gamma) + ' / ' + toDeg(currentAngles.right);
+                        ui.angTopVal.textContent = toDeg(topTh) + ' / ' + toDeg(currentAngles.top);
+                    } else {
+                        ui.angLeftVal.textContent = '-- / ' + toDeg(currentAngles.left);
+                        ui.angRightVal.textContent = '-- / ' + toDeg(currentAngles.right);
+                        ui.angTopVal.textContent = '-- / ' + toDeg(currentAngles.top);
+                    }
+                }
+
+                requestAnimationFrame(loop);
+            }
+
+            requestAnimationFrame(loop);
+        })();
+    </script>
+</body>
+</html>
