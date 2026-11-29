@@ -2,13 +2,14 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>高中物理：不平行三力靜力平衡模擬器</title>
     <style>
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            -webkit-tap-highlight-color: transparent;
         }
         body {
             font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
@@ -26,14 +27,6 @@
             align-items: flex-start;
             gap: 20px;
         }
-        @media (max-width: 960px) {
-            .container {
-                flex-direction: column;
-            }
-            .sidebar {
-                width: 100% !important;
-            }
-        }
         .main-area {
             flex: 1;
             min-width: 0;
@@ -44,11 +37,11 @@
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             margin-bottom: 12px;
         }
         .header h1 {
-            font-size: 22px;
+            font-size: 21px;
             font-weight: 700;
             color: #111827;
         }
@@ -57,7 +50,7 @@
             font-weight: 600;
             background-color: #e0e7ff;
             color: #3730a3;
-            padding: 5px 12px;
+            padding: 4px 10px;
             border-radius: 999px;
         }
         .canvas-card {
@@ -72,9 +65,49 @@
         canvas {
             display: block;
             width: 100%;
-            height: 600px;
             touch-action: none;
             user-select: none;
+            -webkit-user-select: none;
+        }
+        /* 手機版畫布下方精簡狀態列（桌機隱藏） */
+        .mobile-summary {
+            display: none;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            padding: 8px 12px;
+            font-size: 12px;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .mobile-summary-angles {
+            display: flex;
+            gap: 8px;
+            font-family: Consolas, monospace;
+            font-weight: 700;
+        }
+        /* 手機版分頁列（桌機隱藏） */
+        .mobile-tabs {
+            display: none;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tab-btn {
+            background: #e5e7eb;
+            color: #374151;
+            border: none;
+            padding: 9px 4px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+        .tab-btn.active {
+            background: #4f46e5;
+            color: #ffffff;
         }
         .info-card {
             background: #ffffff;
@@ -100,6 +133,7 @@
             border-radius: 4px;
             color: #111827;
             font-weight: 600;
+            display: inline-block;
         }
         .sidebar {
             width: 330px;
@@ -111,7 +145,7 @@
             padding: 16px;
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 12px;
         }
         .panel-box {
             border-radius: 8px;
@@ -125,7 +159,7 @@
         .panel-c { background: #f0fdf4; border-color: #bbf7d0; }
 
         .panel-title {
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 700;
             padding-bottom: 6px;
             margin-bottom: 10px;
@@ -139,6 +173,7 @@
             font-weight: 700;
             padding: 2px 8px;
             border-radius: 4px;
+            white-space: nowrap;
         }
         .status-ok { background: #dcfce7; color: #15803d; }
         .status-warn { background: #fef3c7; color: #b45309; }
@@ -168,7 +203,7 @@
             font-size: 12px;
         }
         .control-item {
-            margin-bottom: 8px;
+            margin-bottom: 10px;
         }
         .control-item:last-child {
             margin-bottom: 0;
@@ -177,17 +212,24 @@
             display: flex;
             justify-content: space-between;
             font-size: 13px;
-            margin-bottom: 3px;
+            margin-bottom: 5px;
             color: #374151;
         }
         .control-val {
             font-weight: 700;
             font-family: Consolas, monospace;
         }
+        /* 觸控友善滑桿樣式 */
         input[type="range"] {
             width: 100%;
+            height: 8px;
             cursor: pointer;
             accent-color: #4f46e5;
+            border-radius: 4px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 22px;
+            height: 22px;
         }
         .grid-2 {
             display: grid;
@@ -209,11 +251,16 @@
             font-weight: 600;
             color: #374151;
         }
+        .checkbox-label input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #4f46e5;
+        }
         .btn-reset {
             background: #4f46e5;
             color: #ffffff;
             border: none;
-            padding: 6px 12px;
+            padding: 7px 14px;
             border-radius: 6px;
             font-size: 13px;
             font-weight: 600;
@@ -222,35 +269,115 @@
         .btn-reset:hover {
             background: #4338ca;
         }
+        .mobile-info-tab {
+            display: none;
+        }
+
+        /* --- 手機與平板響應式版面 (<= 960px) --- */
+        @media (max-width: 960px) {
+            body {
+                padding: 8px;
+            }
+            .container {
+                flex-direction: column;
+                gap: 10px;
+            }
+            .header {
+                margin-bottom: 8px;
+            }
+            .header h1 {
+                font-size: 17px;
+            }
+            .badge {
+                font-size: 11px;
+                padding: 3px 8px;
+            }
+            .canvas-card {
+                margin-bottom: 8px;
+            }
+            .mobile-summary {
+                display: flex;
+            }
+            .desktop-info {
+                display: none;
+            }
+            .sidebar {
+                width: 100%;
+                padding: 12px;
+                gap: 10px;
+            }
+            .mobile-tabs {
+                display: grid;
+            }
+            /* 手機版依分頁顯示對應區塊 */
+            .sidebar[data-tab="weights"] .tab-sec:not(.sec-weights) { display: none; }
+            .sidebar[data-tab="pulleys"] .tab-sec:not(.sec-pulleys) { display: none; }
+            .sidebar[data-tab="stats"] .tab-sec:not(.sec-stats) { display: none; }
+            .sidebar[data-tab="info"] .tab-sec:not(.sec-info) { display: none; }
+            .mobile-info-tab {
+                display: block;
+            }
+            input[type="range"] {
+                height: 10px;
+            }
+        }
+        /* 直立手機捲動調整參數時，畫布自動置頂方便即時觀看 */
+        @media (max-width: 960px) and (min-height: 620px) {
+            .canvas-card {
+                position: sticky;
+                top: 6px;
+                z-index: 20;
+            }
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <!-- 左側：模擬畫布與說明 -->
+        <!-- 左側 / 上方：模擬畫布與桌機說明 -->
         <div class="main-area">
             <div class="header">
                 <h1>高中物理：不平行三力靜力平衡模擬</h1>
-                <span class="badge">忽略摩擦力與繩重 ｜ 真實牛頓力學積分 (g = 9.8 m/s²)</span>
+                <span class="badge">忽略摩擦力 ｜ 真實牛頓力學 (g = 9.8 m/s²)</span>
             </div>
 
             <div class="canvas-card" id="canvasContainer">
                 <canvas id="simCanvas"></canvas>
+                <!-- 手機版精簡即時數據列 -->
+                <div class="mobile-summary">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span id="mStatusTag" class="status-tag status-ok">已平衡</span>
+                        <span style="color:#475569;">合力 <strong id="mNetForce" class="mono" style="color:#15803d;">0.0N</strong></span>
+                    </div>
+                    <div class="mobile-summary-angles">
+                        <span style="color:#047857;">左<span id="mAngL">--</span></span>
+                        <span style="color:#1d4ed8;">右<span id="mAngR">--</span></span>
+                        <span style="color:#dc2626;">頂<span id="mAngT">--</span></span>
+                    </div>
+                </div>
             </div>
 
-            <div class="info-card">
+            <div class="info-card desktop-info">
                 <h3>操作與物理觀察重點：</h3>
                 <ul>
-                    <li><strong>滑鼠水平拖曳滑輪</strong>：直接按住畫布上的<strong>左滑輪或右滑輪</strong>左右拉動，觀察滑輪位置改變時，在忽略摩擦力且繩長足夠的情況下，系統達靜力平衡時的三力夾角維持不變。</li>
+                    <li><strong>水平拖曳滑輪</strong>：直接按住畫布上的<strong>左滑輪或右滑輪</strong>左右拉動，觀察滑輪位置改變時，在忽略摩擦力且繩長足夠的情況下，系統達靜力平衡時的三力夾角維持不變。</li>
                     <li><strong>擾動與恢復平衡</strong>：按住<strong>紅色結點</strong>或<strong>甲、乙、丙重物</strong>拖曳後放開，系統會依據結點淨力自然擺盪並收斂回靜力平衡位置。</li>
                     <li><strong>拉密定理驗證</strong>：平衡時滿足 <span class="formula">T甲 / sinθ右 = T乙 / sinθ頂 = T丙 / sinθ左</span>。</li>
                 </ul>
             </div>
         </div>
 
-        <!-- 右側：數據與控制面板 -->
-        <div class="sidebar">
+        <!-- 右側 / 下方：控制面板 -->
+        <div class="sidebar" id="sidebar" data-tab="weights">
+            <!-- 手機版分頁切換 -->
+            <div class="mobile-tabs">
+                <button class="tab-btn active" data-target="weights">重物調整</button>
+                <button class="tab-btn" data-target="pulleys">滑輪繩長</button>
+                <button class="tab-btn" data-target="stats">詳細數據</button>
+                <button class="tab-btn" data-target="info">操作說明</button>
+            </div>
+
             <!-- 即時數據 -->
-            <div class="panel-box panel-stats">
+            <div class="panel-box panel-stats tab-sec sec-stats">
                 <div class="panel-title">
                     <span>即時力學數據</span>
                     <span id="statusTag" class="status-tag status-ok">已達靜力平衡</span>
@@ -287,98 +414,107 @@
                 </div>
             </div>
 
-            <!-- 顯示開關與重設 -->
+            <!-- 顯示開關與重設（所有分頁常駐顯示） -->
             <div class="toolbar">
                 <label class="checkbox-label">
                     <input type="checkbox" id="showVectors" checked>
-                    顯示三力向量箭頭
+                    顯示三力向量
                 </label>
                 <button class="btn-reset" id="resetBtn">重設預設值</button>
             </div>
 
-            <!-- 滑輪裝置設置 -->
-            <div class="panel-box panel-pulley">
-                <div class="panel-title">滑輪位置設置（可直接拖曳滑輪）</div>
+            <!-- 重物質量區塊（手機版在「重物調整」分頁） -->
+            <div class="panel-box panel-a tab-sec sec-weights">
+                <div class="panel-title" style="color:#1e3a8a;">
+                    <span>重物 甲 (左側)</span>
+                    <span id="valMassA" class="control-val" style="color:#1d4ed8;">10 kg</span>
+                </div>
+                <div class="control-item">
+                    <input type="range" id="sliderMassA" min="1" max="40" value="10">
+                </div>
+            </div>
+
+            <div class="panel-box panel-b tab-sec sec-weights">
+                <div class="panel-title" style="color:#78350f;">
+                    <span>重物 乙 (中央)</span>
+                    <span id="valMassB" class="control-val" style="color:#b45309;">12 kg</span>
+                </div>
+                <div class="control-item">
+                    <input type="range" id="sliderMassB" min="1" max="40" value="12">
+                </div>
+            </div>
+
+            <div class="panel-box panel-c tab-sec sec-weights">
+                <div class="panel-title" style="color:#14532d;">
+                    <span>重物 丙 (右側)</span>
+                    <span id="valMassC" class="control-val" style="color:#15803d;">10 kg</span>
+                </div>
+                <div class="control-item">
+                    <input type="range" id="sliderMassC" min="1" max="40" value="10">
+                </div>
+            </div>
+
+            <!-- 滑輪與繩長區塊（手機版在「滑輪繩長」分頁） -->
+            <div class="panel-box panel-pulley tab-sec sec-pulleys">
+                <div class="panel-title">滑輪位置（可直接手指拖曳）</div>
                 <div class="control-item">
                     <div class="control-label">
                         <span>滑輪水平間距 (cm)</span>
-                        <span id="valGap" class="control-val">360</span>
+                        <span id="valGap" class="control-val">340</span>
                     </div>
-                    <input type="range" id="sliderGap" min="110" max="620" value="360">
+                    <input type="range" id="sliderGap" min="110" max="560" value="340">
                 </div>
                 <div class="grid-2">
                     <div class="control-item">
                         <div class="control-label">
                             <span>左輪高度</span>
-                            <span id="valLy" class="control-val">60</span>
+                            <span id="valLy" class="control-val">55</span>
                         </div>
-                        <input type="range" id="sliderLy" min="30" max="180" value="60">
+                        <input type="range" id="sliderLy" min="25" max="160" value="55">
                     </div>
                     <div class="control-item">
                         <div class="control-label">
                             <span>右輪高度</span>
-                            <span id="valRy" class="control-val">60</span>
+                            <span id="valRy" class="control-val">55</span>
                         </div>
-                        <input type="range" id="sliderRy" min="30" max="180" value="60">
+                        <input type="range" id="sliderRy" min="25" max="160" value="55">
                     </div>
                 </div>
             </div>
 
-            <!-- 重物甲 -->
-            <div class="panel-box panel-a">
-                <div class="panel-title" style="color:#1e3a8a;">重物 甲 (左側)</div>
+            <div class="panel-box panel-pulley tab-sec sec-pulleys">
+                <div class="panel-title">三段繩索長度設定</div>
                 <div class="control-item">
                     <div class="control-label">
-                        <span>質量 (kg)</span>
-                        <span id="valMassA" class="control-val" style="color:#1d4ed8;">10</span>
+                        <span>左繩 (甲) 總長 (cm)</span>
+                        <span id="valRopeA" class="control-val">440</span>
                     </div>
-                    <input type="range" id="sliderMassA" min="1" max="40" value="10">
+                    <input type="range" id="sliderRopeA" min="260" max="620" value="440">
                 </div>
                 <div class="control-item">
                     <div class="control-label">
-                        <span>繩索總長 (cm)</span>
-                        <span id="valRopeA" class="control-val">460</span>
+                        <span>中繩 (乙) 長度 (cm)</span>
+                        <span id="valRopeB" class="control-val">85</span>
                     </div>
-                    <input type="range" id="sliderRopeA" min="280" max="680" value="460">
-                </div>
-            </div>
-
-            <!-- 重物乙 -->
-            <div class="panel-box panel-b">
-                <div class="panel-title" style="color:#78350f;">重物 乙 (中央)</div>
-                <div class="control-item">
-                    <div class="control-label">
-                        <span>質量 (kg)</span>
-                        <span id="valMassB" class="control-val" style="color:#b45309;">12</span>
-                    </div>
-                    <input type="range" id="sliderMassB" min="1" max="40" value="12">
+                    <input type="range" id="sliderRopeB" min="40" max="190" value="85">
                 </div>
                 <div class="control-item">
                     <div class="control-label">
-                        <span>懸繩長度 (cm)</span>
-                        <span id="valRopeB" class="control-val">90</span>
+                        <span>右繩 (丙) 總長 (cm)</span>
+                        <span id="valRopeC" class="control-val">440</span>
                     </div>
-                    <input type="range" id="sliderRopeB" min="40" max="220" value="90">
+                    <input type="range" id="sliderRopeC" min="260" max="620" value="440">
                 </div>
             </div>
 
-            <!-- 重物丙 -->
-            <div class="panel-box panel-c">
-                <div class="panel-title" style="color:#14532d;">重物 丙 (右側)</div>
-                <div class="control-item">
-                    <div class="control-label">
-                        <span>質量 (kg)</span>
-                        <span id="valMassC" class="control-val" style="color:#15803d;">10</span>
-                    </div>
-                    <input type="range" id="sliderMassC" min="1" max="40" value="10">
-                </div>
-                <div class="control-item">
-                    <div class="control-label">
-                        <span>繩索總長 (cm)</span>
-                        <span id="valRopeC" class="control-val">460</span>
-                    </div>
-                    <input type="range" id="sliderRopeC" min="280" max="680" value="460">
-                </div>
+            <!-- 手機版說明分頁 -->
+            <div class="panel-box tab-sec sec-info mobile-info-tab" style="background:#ffffff; font-size:13px; line-height:1.65; color:#4b5563;">
+                <div class="panel-title" style="color:#111827;">操作與物理觀察重點</div>
+                <ul style="padding-left:18px;">
+                    <li style="margin-bottom:6px;"><strong>水平拖曳滑輪</strong>：直接用手指或滑鼠按住<strong>左滑輪或右滑輪</strong>左右拉動，觀察滑輪位置改變時，只要繩長足夠，平衡夾角維持不變。</li>
+                    <li style="margin-bottom:6px;"><strong>擾動與恢復平衡</strong>：按住<strong>紅色結點</strong>或<strong>甲、乙、丙重物</strong>拖曳後放開，系統會依真實淨力擺盪並收斂回平衡點。</li>
+                    <li><strong>拉密定理</strong>：<br><span class="formula" style="margin-top:4px;">T甲 / sinθ右 = T乙 / sinθ頂 = T丙 / sinθ左</span></li>
+                </ul>
             </div>
         </div>
     </div>
@@ -387,40 +523,59 @@
         (function () {
             const canvas = document.getElementById('simCanvas');
             const container = document.getElementById('canvasContainer');
+            const sidebar = document.getElementById('sidebar');
             const ctx = canvas.getContext('2d');
 
-            // 物理常數
-            const G = 9.8; // 重力加速度 (m/s^2)
-            const CEILING_Y = 50;
+            // 邏輯世界座標系 (固定比例自動縮放，確保手機與桌機畫面完整不裁切)
+            const WORLD_W = 720;
+            const WORLD_H = 540;
+            const G = 9.8;
+            const CEILING_Y = 46;
             const PULLEY_R = 28;
             const MIN_DROP_MARGIN = 22;
-            const CANVAS_H = 600;
+
+            let viewScale = 1; // 畫面縮放倍率 (displayWidth / WORLD_W)
 
             // 模擬參數狀態
             const state = {
                 massA: 10,
                 massB: 12,
                 massC: 10,
-                ropeTotalLenA: 460,
-                ropeTotalLenC: 460,
-                ropeLenB: 90,
-                leftOffsetX: -180,
-                rightOffsetX: 180,
-                leftSuspensionLen: 60,
-                rightSuspensionLen: 60,
+                ropeTotalLenA: 440,
+                ropeTotalLenC: 440,
+                ropeLenB: 85,
+                leftOffsetX: -170,
+                rightOffsetX: 170,
+                leftSuspensionLen: 55,
+                rightSuspensionLen: 55,
                 showVectors: true
             };
 
-            // 結點動態物理狀態
-            const knot = { x: 400, y: 240, vx: 0, vy: 0 };
-            let pulleyPos = { lx: 220, ly: 110, rx: 580, ry: 110, centerX: 400, width: 800 };
+            // 結點動態物理狀態 (使用邏輯世界座標)
+            const knot = { x: WORLD_W / 2, y: 225, vx: 0, vy: 0 };
+            let pulleyPos = { lx: 190, ly: 101, rx: 530, ry: 101, centerX: WORLD_W / 2 };
             let weightHitBoxes = {};
             const drag = { isDragging: false, target: null, startX: 0, startY: 0 };
+
+            // 手機版分頁切換
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            tabButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    tabButtons.forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    sidebar.setAttribute('data-tab', btn.getAttribute('data-target'));
+                });
+            });
 
             // UI 元素參照
             const ui = {
                 statusTag: document.getElementById('statusTag'),
                 netForceVal: document.getElementById('netForceVal'),
+                mStatusTag: document.getElementById('mStatusTag'),
+                mNetForce: document.getElementById('mNetForce'),
+                mAngL: document.getElementById('mAngL'),
+                mAngR: document.getElementById('mAngR'),
+                mAngT: document.getElementById('mAngT'),
                 tAVal: document.getElementById('tAVal'),
                 tBVal: document.getElementById('tBVal'),
                 tCVal: document.getElementById('tCVal'),
@@ -459,17 +614,17 @@
                 ui.valRy.textContent = state.rightSuspensionLen;
 
                 ui.sliderMassA.value = state.massA;
-                ui.valMassA.textContent = state.massA;
+                ui.valMassA.textContent = state.massA + ' kg';
                 ui.sliderRopeA.value = state.ropeTotalLenA;
                 ui.valRopeA.textContent = state.ropeTotalLenA;
 
                 ui.sliderMassB.value = state.massB;
-                ui.valMassB.textContent = state.massB;
+                ui.valMassB.textContent = state.massB + ' kg';
                 ui.sliderRopeB.value = state.ropeLenB;
                 ui.valRopeB.textContent = state.ropeLenB;
 
                 ui.sliderMassC.value = state.massC;
-                ui.valMassC.textContent = state.massC;
+                ui.valMassC.textContent = state.massC + ' kg';
                 ui.sliderRopeC.value = state.ropeTotalLenC;
                 ui.valRopeC.textContent = state.ropeTotalLenC;
 
@@ -482,9 +637,14 @@
             ui.sliderGap.addEventListener('input', (e) => {
                 const newGap = Number(e.target.value);
                 const mid = (state.leftOffsetX + state.rightOffsetX) / 2;
-                state.leftOffsetX = Math.round(mid - newGap / 2);
-                state.rightOffsetX = Math.round(mid + newGap / 2);
-                ui.valGap.textContent = newGap;
+                const maxOffset = WORLD_W / 2 - PULLEY_R - 50;
+                let left = Math.round(mid - newGap / 2);
+                let right = Math.round(mid + newGap / 2);
+                if (left < -maxOffset) { left = -maxOffset; right = left + newGap; }
+                if (right > maxOffset) { right = maxOffset; left = right - newGap; }
+                state.leftOffsetX = left;
+                state.rightOffsetX = right;
+                ui.valGap.textContent = Math.round(right - left);
             });
             ui.sliderLy.addEventListener('input', (e) => {
                 state.leftSuspensionLen = Number(e.target.value);
@@ -525,15 +685,15 @@
                 state.massA = 10;
                 state.massB = 12;
                 state.massC = 10;
-                state.ropeTotalLenA = 460;
-                state.ropeTotalLenC = 460;
-                state.ropeLenB = 90;
-                state.leftOffsetX = -180;
-                state.rightOffsetX = 180;
-                state.leftSuspensionLen = 60;
-                state.rightSuspensionLen = 60;
-                knot.x = pulleyPos.centerX;
-                knot.y = 240;
+                state.ropeTotalLenA = 440;
+                state.ropeTotalLenC = 440;
+                state.ropeLenB = 85;
+                state.leftOffsetX = -170;
+                state.rightOffsetX = 170;
+                state.leftSuspensionLen = 55;
+                state.rightSuspensionLen = 55;
+                knot.x = WORLD_W / 2;
+                knot.y = 225;
                 knot.vx = 0;
                 knot.vy = 0;
                 syncSlidersToUI();
@@ -589,12 +749,11 @@
                         knot.y = CEILING_Y + 12;
                         if (knot.vy < 0) knot.vy = 0;
                     }
-                    if (knot.y > CANVAS_H - 70) {
-                        knot.y = CANVAS_H - 70;
+                    if (knot.y > WORLD_H - 65) {
+                        knot.y = WORLD_H - 65;
                         if (knot.vy > 0) knot.vy = 0;
                     }
 
-                    // 避免結點進入滑輪圓內
                     const centers = [[lx, ly], [rx, ry]];
                     for (let i = 0; i < centers.length; i++) {
                         const cx = centers[i][0], cy = centers[i][1];
@@ -609,7 +768,6 @@
                         }
                     }
 
-                    // 左繩總長約束
                     const tL = getPulleyTangent(knot.x, knot.y, lx, ly, PULLEY_R, 'left');
                     const consumedA = getConsumedRopeLength(knot.x, knot.y, lx, ly, PULLEY_R, 'left', tL);
                     const maxA = state.ropeTotalLenA - MIN_DROP_MARGIN;
@@ -628,7 +786,6 @@
                         }
                     }
 
-                    // 右繩總長約束
                     const tR = getPulleyTangent(knot.x, knot.y, rx, ry, PULLEY_R, 'right');
                     const consumedC = getConsumedRopeLength(knot.x, knot.y, rx, ry, PULLEY_R, 'right', tR);
                     const maxC = state.ropeTotalLenC - MIN_DROP_MARGIN;
@@ -650,18 +807,28 @@
                 return hitLimit;
             }
 
-            // --- 滑鼠與觸控互動 ---
-            function checkHit(x, y) {
-                const hitR = PULLEY_R + 12;
+            // --- 滑鼠與手機觸控互動 (自動轉換邏輯座標並加大手指感應範圍) ---
+            function getWorldCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: (e.clientX - rect.left) / viewScale,
+                    y: (e.clientY - rect.top) / viewScale
+                };
+            }
+
+            function checkHit(x, y, isTouch) {
+                const pad = isTouch ? 20 : 8;
+                const hitR = PULLEY_R + 10 + pad;
                 if (Math.hypot(x - pulleyPos.lx, y - pulleyPos.ly) <= hitR) return 'pulleyL';
                 if (Math.hypot(x - pulleyPos.rx, y - pulleyPos.ry) <= hitR) return 'pulleyR';
-                if (Math.hypot(x - knot.x, y - knot.y) <= 16) return 'knot';
+                if (Math.hypot(x - knot.x, y - knot.y) <= 16 + pad) return 'knot';
 
                 const keys = Object.keys(weightHitBoxes);
                 for (let i = 0; i < keys.length; i++) {
                     const k = keys[i];
                     const b = weightHitBoxes[k];
-                    if (x >= b.x - b.s / 2 && x <= b.x + b.s / 2 && y >= b.y && y <= b.y + b.s) {
+                    const half = b.s / 2 + pad * 0.6;
+                    if (x >= b.x - half && x <= b.x + half && y >= b.y - pad * 0.5 && y <= b.y + b.s + pad * 0.6) {
                         return k;
                     }
                 }
@@ -669,16 +836,15 @@
             }
 
             canvas.addEventListener('pointerdown', (e) => {
-                const rect = canvas.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                const hit = checkHit(x, y);
+                const pt = getWorldCoords(e);
+                const isTouch = e.pointerType === 'touch';
+                const hit = checkHit(pt.x, pt.y, isTouch);
                 if (hit) {
                     canvas.setPointerCapture(e.pointerId);
                     drag.isDragging = true;
                     drag.target = hit;
-                    drag.startX = x;
-                    drag.startY = y;
+                    drag.startX = pt.x;
+                    drag.startY = pt.y;
                     if (hit !== 'pulleyL' && hit !== 'pulleyR') {
                         knot.vx = 0;
                         knot.vy = 0;
@@ -688,25 +854,24 @@
             });
 
             canvas.addEventListener('pointermove', (e) => {
-                const rect = canvas.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
+                const pt = getWorldCoords(e);
+                const isTouch = e.pointerType === 'touch';
 
                 if (drag.isDragging) {
-                    const deltaX = x - drag.startX;
-                    const deltaY = y - drag.startY;
-                    drag.startX = x;
-                    drag.startY = y;
+                    const deltaX = pt.x - drag.startX;
+                    const deltaY = pt.y - drag.startY;
+                    drag.startX = pt.x;
+                    drag.startY = pt.y;
 
-                    const maxOffset = Math.max(120, pulleyPos.width / 2 - PULLEY_R - 55);
+                    const maxOffset = WORLD_W / 2 - PULLEY_R - 50;
 
                     if (drag.target === 'pulleyL') {
-                        state.leftOffsetX = Math.round(Math.max(-maxOffset, Math.min(state.rightOffsetX - 100, x - pulleyPos.centerX)));
+                        state.leftOffsetX = Math.round(Math.max(-maxOffset, Math.min(state.rightOffsetX - 105, pt.x - pulleyPos.centerX)));
                         const gap = Math.round(state.rightOffsetX - state.leftOffsetX);
                         ui.sliderGap.value = gap;
                         ui.valGap.textContent = gap;
                     } else if (drag.target === 'pulleyR') {
-                        state.rightOffsetX = Math.round(Math.min(maxOffset, Math.max(state.leftOffsetX + 100, x - pulleyPos.centerX)));
+                        state.rightOffsetX = Math.round(Math.min(maxOffset, Math.max(state.leftOffsetX + 105, pt.x - pulleyPos.centerX)));
                         const gap = Math.round(state.rightOffsetX - state.leftOffsetX);
                         ui.sliderGap.value = gap;
                         ui.valGap.textContent = gap;
@@ -730,8 +895,8 @@
                         knot.vx = 0;
                         knot.vy = 0;
                     }
-                } else {
-                    const hit = checkHit(x, y);
+                } else if (!isTouch) {
+                    const hit = checkHit(pt.x, pt.y, false);
                     if (hit === 'pulleyL' || hit === 'pulleyR') {
                         canvas.style.cursor = 'ew-resize';
                     } else if (hit) {
@@ -754,14 +919,14 @@
             canvas.addEventListener('pointerup', endDrag);
             canvas.addEventListener('pointercancel', endDrag);
 
-            // --- 繪圖輔助函數 ---
+            // --- 繪圖輔助函數 (全部在 720x540 邏輯座標繪製) ---
             function drawArrow(x1, y1, x2, y2, color) {
-                const headLen = 11;
+                const headLen = 12;
                 const angle = Math.atan2(y2 - y1, x2 - x1);
                 ctx.save();
                 ctx.strokeStyle = color;
                 ctx.fillStyle = color;
-                ctx.lineWidth = 3;
+                ctx.lineWidth = 3.2;
                 ctx.beginPath();
                 ctx.moveTo(x1, y1);
                 ctx.lineTo(x2, y2);
@@ -778,41 +943,39 @@
 
             function drawBanner(cx, cy, text, bgColor) {
                 ctx.save();
-                ctx.font = 'bold 14px "Microsoft JhengHei", sans-serif';
-                const textW = ctx.measureText(text).width + 36;
-                const bx = cx - textW / 2, by = cy - 18, bw = textW, bh = 36;
+                ctx.font = 'bold 15px "Microsoft JhengHei", sans-serif';
+                const textW = Math.min(WORLD_W - 24, ctx.measureText(text).width + 32);
+                const bx = cx - textW / 2, by = cy - 19, bw = textW, bh = 38;
                 ctx.fillStyle = bgColor;
                 ctx.fillRect(bx, by, bw, bh);
                 ctx.fillStyle = '#ffffff';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(text, cx, cy);
+                ctx.fillText(text, cx, cy, WORLD_W - 40);
                 ctx.restore();
             }
 
-            function drawEnvironment(width, lx, rx, ly, ry) {
+            function drawEnvironment(lx, rx, ly, ry) {
                 ctx.fillStyle = '#f3f4f6';
-                ctx.fillRect(0, 0, width, CEILING_Y);
+                ctx.fillRect(0, 0, WORLD_W, CEILING_Y);
 
                 ctx.strokeStyle = '#9ca3af';
                 ctx.lineWidth = 1.5;
                 ctx.setLineDash([]);
                 ctx.beginPath();
-                for (let i = 0; i < width + 20; i += 20) {
+                for (let i = 0; i < WORLD_W + 20; i += 20) {
                     ctx.moveTo(i, 0);
                     ctx.lineTo(i - 15, CEILING_Y);
                 }
                 ctx.stroke();
 
-                // 水平滑軌
                 ctx.strokeStyle = '#374151';
                 ctx.lineWidth = 3.5;
                 ctx.beginPath();
                 ctx.moveTo(0, CEILING_Y);
-                ctx.lineTo(width, CEILING_Y);
+                ctx.lineTo(WORLD_W, CEILING_Y);
                 ctx.stroke();
 
-                // 左右滑塊與支架
                 const items = [[lx, ly], [rx, ry]];
                 for (let i = 0; i < items.length; i++) {
                     const px = items[i][0], py = items[i][1];
@@ -836,7 +999,7 @@
                 ctx.arc(0, 0, r, 0, Math.PI * 2);
                 ctx.fillStyle = isActive ? '#3b82f6' : '#60a5fa';
                 ctx.fill();
-                ctx.lineWidth = isActive ? 3 : 2.5;
+                ctx.lineWidth = isActive ? 3.5 : 2.5;
                 ctx.strokeStyle = '#1e3a8a';
                 ctx.stroke();
 
@@ -852,41 +1015,41 @@
                 ctx.fill();
 
                 ctx.fillStyle = isActive ? '#1d4ed8' : '#334155';
-                ctx.font = 'bold 11px "Microsoft JhengHei", sans-serif';
+                ctx.font = 'bold 13px "Microsoft JhengHei", sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText('◀ 拖曳 ▶', 0, -r - 10);
                 ctx.restore();
             }
 
             function drawWeight(x, y, label, mass, tag) {
-                const s = 44 + Math.sqrt(mass) * 3.6;
+                const s = 46 + Math.sqrt(mass) * 3.8;
                 weightHitBoxes[tag] = { x: x, y: y, s: s };
 
                 ctx.setLineDash([]);
                 ctx.beginPath();
-                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.arc(x, y, 4.5, 0, Math.PI * 2);
                 ctx.fillStyle = '#374151';
                 ctx.fill();
 
                 ctx.fillStyle = tag === 'A' ? '#dbeafe' : tag === 'B' ? '#fef3c7' : '#dcfce7';
                 ctx.strokeStyle = tag === 'A' ? '#1e40af' : tag === 'B' ? '#92400e' : '#166534';
-                ctx.lineWidth = 2;
+                ctx.lineWidth = 2.2;
                 ctx.fillRect(x - s / 2, y, s, s);
                 ctx.strokeRect(x - s / 2, y, s, s);
 
                 ctx.fillStyle = '#111827';
-                ctx.font = 'bold 15px "Microsoft JhengHei", sans-serif';
+                ctx.font = 'bold 16px "Microsoft JhengHei", sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(label, x, y + s / 2 - 11);
+                ctx.fillText(label, x, y + s / 2 - 12);
 
-                ctx.font = 'bold 18px Consolas, sans-serif';
+                ctx.font = 'bold 19px Consolas, sans-serif';
                 ctx.fillText(mass + 'kg', x, y + s / 2 + 12);
             }
 
             function drawAngles(kx, ky, tL, tR) {
                 const arcR = 44;
-                const labelR = 68;
+                const labelR = 70;
                 const vLx = tL.x - kx, vLy = tL.y - ky;
                 const vRx = tR.x - kx, vRy = tR.y - ky;
                 const vDx = 0, vDy = 1;
@@ -904,8 +1067,8 @@
                 const toDegText = (rad) => Math.round(rad * 180 / Math.PI) + '°';
 
                 ctx.save();
-                ctx.lineWidth = 2;
-                ctx.font = 'bold 15px Consolas, sans-serif';
+                ctx.lineWidth = 2.2;
+                ctx.font = 'bold 17px Consolas, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.setLineDash([4, 4]);
@@ -941,36 +1104,38 @@
                 return { top: realAngleTop, left: realAngleLeft, right: realAngleRight };
             }
 
-            // 初始化結點到畫布中央
-            const initW = container.clientWidth || 800;
-            knot.x = initW / 2;
-            knot.y = 240;
             syncSlidersToUI();
 
             // --- 主物理與繪圖迴圈 ---
             let frameCount = 0;
             function loop() {
-                const width = container.clientWidth || 800;
+                const displayW = container.clientWidth || 720;
+                viewScale = displayW / WORLD_W;
+                const displayH = Math.round(WORLD_H * viewScale);
                 const dpr = window.devicePixelRatio || 1;
-                if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(CANVAS_H * dpr)) {
-                    canvas.width = Math.round(width * dpr);
-                    canvas.height = Math.round(CANVAS_H * dpr);
-                    canvas.style.width = width + 'px';
-                    canvas.style.height = CANVAS_H + 'px';
-                }
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-                const centerX = width / 2;
-                const minX = PULLEY_R + 55;
-                const maxX = width - PULLEY_R - 55;
-                const lx = Math.max(minX, Math.min(maxX - 100, centerX + state.leftOffsetX));
-                const rx = Math.min(maxX, Math.max(lx + 100, centerX + state.rightOffsetX));
+                const targetPixelW = Math.round(displayW * dpr);
+                const targetPixelH = Math.round(displayH * dpr);
+                if (canvas.width !== targetPixelW || canvas.height !== targetPixelH) {
+                    canvas.width = targetPixelW;
+                    canvas.height = targetPixelH;
+                    canvas.style.width = displayW + 'px';
+                    canvas.style.height = displayH + 'px';
+                }
+
+                // 統一由邏輯世界座標 (720x540) 縮放映射至高解析度畫布
+                ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
+
+                const centerX = WORLD_W / 2;
+                const minX = PULLEY_R + 50;
+                const maxX = WORLD_W - PULLEY_R - 50;
+                const lx = Math.max(minX, Math.min(maxX - 105, centerX + state.leftOffsetX));
+                const rx = Math.min(maxX, Math.max(lx + 105, centerX + state.rightOffsetX));
                 const ly = CEILING_Y + state.leftSuspensionLen;
                 const ry = CEILING_Y + state.rightSuspensionLen;
 
-                pulleyPos = { lx: lx, ly: ly, rx: rx, ry: ry, centerX: centerX, width: width };
+                pulleyPos = { lx: lx, ly: ly, rx: rx, ry: ry, centerX: centerX };
 
-                // 物理積分 (當未拖曳結點或重物時執行)
                 const isDraggingKnotOrWeight = drag.isDragging && drag.target !== 'pulleyL' && drag.target !== 'pulleyR';
                 let ropeLimitHit = false;
 
@@ -1017,9 +1182,9 @@
                     ropeLimitHit = applyConstraints(lx, ly, rx, ry);
                 }
 
-                // 開始繪製
-                ctx.clearRect(0, 0, width, CANVAS_H);
-                drawEnvironment(width, lx, rx, ly, ry);
+                // 繪製場景
+                ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+                drawEnvironment(lx, rx, ly, ry);
 
                 const tL = getPulleyTangent(knot.x, knot.y, lx, ly, PULLEY_R, 'left');
                 const tR = getPulleyTangent(knot.x, knot.y, rx, ry, PULLEY_R, 'right');
@@ -1029,20 +1194,18 @@
                 const consumedC = getConsumedRopeLength(knot.x, knot.y, rx, ry, PULLEY_R, 'right', tR);
                 const dropLenC = Math.max(MIN_DROP_MARGIN, state.ropeTotalLenC - consumedC);
 
-                // 繪製繩索
+                // 繪製三段細繩
                 ctx.setLineDash([]);
-                ctx.lineWidth = 3;
+                ctx.lineWidth = 3.2;
                 ctx.strokeStyle = '#374151';
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
 
-                // 中央繩
                 ctx.beginPath();
                 ctx.moveTo(knot.x, knot.y);
                 ctx.lineTo(knot.x, knot.y + state.ropeLenB);
                 ctx.stroke();
 
-                // 左側繩
                 const dropAX = lx - PULLEY_R;
                 ctx.beginPath();
                 ctx.moveTo(knot.x, knot.y);
@@ -1051,7 +1214,6 @@
                 ctx.lineTo(dropAX, ly + dropLenA);
                 ctx.stroke();
 
-                // 右側繩
                 const dropCX = rx + PULLEY_R;
                 ctx.beginPath();
                 ctx.moveTo(knot.x, knot.y);
@@ -1060,50 +1222,45 @@
                 ctx.lineTo(dropCX, ry + dropLenC);
                 ctx.stroke();
 
-                // 繪製滑輪
                 drawPulley(lx, ly, PULLEY_R, drag.target === 'pulleyL');
                 drawPulley(rx, ry, PULLEY_R, drag.target === 'pulleyR');
 
-                // 繪製角度
                 const currentAngles = drawAngles(knot.x, knot.y, tL, tR);
 
-                // 繪製三力向量箭頭
                 const lenL = Math.hypot(tL.x - knot.x, tL.y - knot.y) || 1;
                 const lenR = Math.hypot(tR.x - knot.x, tR.y - knot.y) || 1;
                 if (state.showVectors) {
-                    const vecScale = 4.2;
+                    const vecScale = 4.0;
                     drawArrow(knot.x, knot.y, knot.x + ((tL.x - knot.x) / lenL) * state.massA * vecScale, knot.y + ((tL.y - knot.y) / lenL) * state.massA * vecScale, '#2563eb');
                     drawArrow(knot.x, knot.y, knot.x + ((tR.x - knot.x) / lenR) * state.massC * vecScale, knot.y + ((tR.y - knot.y) / lenR) * state.massC * vecScale, '#16a34a');
                     drawArrow(knot.x, knot.y, knot.x, knot.y + state.massB * vecScale, '#d97706');
                 }
 
-                // 繪製結點圓珠
+                // 結點圓珠
                 ctx.beginPath();
-                ctx.arc(knot.x, knot.y, 6, 0, Math.PI * 2);
+                ctx.arc(knot.x, knot.y, 7, 0, Math.PI * 2);
                 ctx.fillStyle = '#dc2626';
                 ctx.fill();
                 ctx.strokeStyle = '#ffffff';
                 ctx.lineWidth = 2;
                 ctx.stroke();
 
-                // 繪製三個重物
                 weightHitBoxes = {};
                 drawWeight(knot.x, knot.y + state.ropeLenB, '乙', state.massB, 'B');
                 drawWeight(dropAX, ly + dropLenA, '甲', state.massA, 'A');
                 drawWeight(dropCX, ry + dropLenC, '丙', state.massC, 'C');
 
-                // 檢查平衡條件與顯示警告
                 const isTriangleValid = (state.massA + state.massC > state.massB) &&
                                         (state.massA + state.massB > state.massC) &&
                                         (state.massB + state.massC > state.massA);
 
                 if (!isTriangleValid) {
-                    drawBanner(width / 2, CANVAS_H - 32, '⚠ 無法達成靜力平衡（三力不滿足任意兩力和大於第三力）', 'rgba(220, 38, 38, 0.92)');
+                    drawBanner(WORLD_W / 2, WORLD_H - 30, '⚠ 無法達成靜力平衡（三力不滿足任意兩力和大於第三力）', 'rgba(220, 38, 38, 0.92)');
                 } else if (ropeLimitHit) {
-                    drawBanner(width / 2, CANVAS_H - 32, '⚠ 受限於繩索總長，重物已抵住滑輪極限位置（請加長繩索或縮小間距）', 'rgba(217, 119, 6, 0.92)');
+                    drawBanner(WORLD_W / 2, WORLD_H - 30, '⚠ 受限於繩索總長，重物已抵住滑輪極限位置（請加長繩索或縮小間距）', 'rgba(217, 119, 6, 0.92)');
                 }
 
-                // 每 4 幀更新右側力學數據面板
+                // 更新數據面板與手機版精簡列
                 frameCount++;
                 if (frameCount % 4 === 0) {
                     const netFx = ((tL.x - knot.x) / lenL) * (state.massA * G) + ((tR.x - knot.x) / lenR) * (state.massC * G);
@@ -1114,22 +1271,27 @@
 
                     ui.netForceVal.textContent = netForce.toFixed(2) + ' N';
                     ui.netForceVal.style.color = isBalanced ? '#15803d' : '#b45309';
+                    ui.mNetForce.textContent = netForce.toFixed(1) + 'N';
+                    ui.mNetForce.style.color = isBalanced ? '#15803d' : '#b45309';
 
+                    let statusText = '運動平衡中', shortText = '平衡中', statusClass = 'status-tag status-warn';
                     if (isBalanced) {
-                        ui.statusTag.textContent = '已達靜力平衡';
-                        ui.statusTag.className = 'status-tag status-ok';
+                        statusText = '已達靜力平衡'; shortText = '已平衡'; statusClass = 'status-tag status-ok';
                     } else if (!isTriangleValid) {
-                        ui.statusTag.textContent = '無法平衡';
-                        ui.statusTag.className = 'status-tag status-err';
+                        statusText = '無法平衡'; shortText = '無法平衡'; statusClass = 'status-tag status-err';
                     } else if (drag.isDragging) {
-                        ui.statusTag.textContent = '外力拖曳中';
-                        ui.statusTag.className = 'status-tag status-drag';
-                    } else {
-                        ui.statusTag.textContent = '運動平衡中';
-                        ui.statusTag.className = 'status-tag status-warn';
+                        statusText = '外力拖曳中'; shortText = '拖曳中'; statusClass = 'status-tag status-drag';
                     }
+                    ui.statusTag.textContent = statusText;
+                    ui.statusTag.className = statusClass;
+                    ui.mStatusTag.textContent = shortText;
+                    ui.mStatusTag.className = statusClass;
 
                     const toDeg = (r) => isNaN(r) ? '--' : Math.round(r * 180 / Math.PI) + '°';
+                    ui.mAngL.textContent = toDeg(currentAngles.left);
+                    ui.mAngR.textContent = toDeg(currentAngles.right);
+                    ui.mAngT.textContent = toDeg(currentAngles.top);
+
                     if (isTriangleValid) {
                         const cosAlpha = -(state.massA * state.massA + state.massB * state.massB - state.massC * state.massC) / (2 * state.massA * state.massB);
                         const cosGamma = -(state.massC * state.massC + state.massB * state.massB - state.massA * state.massA) / (2 * state.massC * state.massB);
