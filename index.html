@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>高中物理：不平行三力靜力平衡模擬器</title>
     <style>
         * {
@@ -65,7 +65,8 @@
         canvas {
             display: block;
             width: 100%;
-            touch-action: none;
+            /* 允許雙指縮放，同時阻止單指拖曳滑輪/重物時誤觸捲動 */
+            touch-action: pinch-zoom;
             user-select: none;
             -webkit-user-select: none;
         }
@@ -511,7 +512,8 @@
             <div class="panel-box tab-sec sec-info mobile-info-tab" style="background:#ffffff; font-size:13px; line-height:1.65; color:#4b5563;">
                 <div class="panel-title" style="color:#111827;">操作與物理觀察重點</div>
                 <ul style="padding-left:18px;">
-                    <li style="margin-bottom:6px;"><strong>水平拖曳滑輪</strong>：直接用手指或滑鼠按住<strong>左滑輪或右滑輪</strong>左右拉動，觀察滑輪位置改變時，只要繩長足夠，平衡夾角維持不變。</li>
+                    <li style="margin-bottom:6px;"><strong>水平拖曳滑輪</strong>：直接用單指或滑鼠按住<strong>左滑輪或右滑輪</strong>左右拉動，觀察滑輪位置改變時，只要繩長足夠，平衡夾角維持不變。</li>
+                    <li style="margin-bottom:6px;"><strong>雙指縮放</strong>：支援手機瀏覽器雙指拉大縮小檢視細節。</li>
                     <li style="margin-bottom:6px;"><strong>擾動與恢復平衡</strong>：按住<strong>紅色結點</strong>或<strong>甲、乙、丙重物</strong>拖曳後放開，系統會依真實淨力擺盪並收斂回平衡點。</li>
                     <li><strong>拉密定理</strong>：<br><span class="formula" style="margin-top:4px;">T甲 / sinθ右 = T乙 / sinθ頂 = T丙 / sinθ左</span></li>
                 </ul>
@@ -555,7 +557,8 @@
             const knot = { x: WORLD_W / 2, y: 225, vx: 0, vy: 0 };
             let pulleyPos = { lx: 190, ly: 101, rx: 530, ry: 101, centerX: WORLD_W / 2 };
             let weightHitBoxes = {};
-            const drag = { isDragging: false, target: null, startX: 0, startY: 0 };
+            const drag = { isDragging: false, target: null, pointerId: null, startX: 0, startY: 0 };
+            const activePointers = new Set(); // 追蹤觸控點數量，雙指縮放時自動讓出控制權
 
             // 手機版分頁切換
             const tabButtons = document.querySelectorAll('.tab-btn');
@@ -807,12 +810,14 @@
                 return hitLimit;
             }
 
-            // --- 滑鼠與手機觸控互動 (自動轉換邏輯座標並加大手指感應範圍) ---
+            // --- 滑鼠與手機觸控互動 (自動轉換邏輯座標，支援雙指縮放不衝突) ---
             function getWorldCoords(e) {
                 const rect = canvas.getBoundingClientRect();
+                const scaleX = rect.width / WORLD_W;
+                const scaleY = rect.height / WORLD_H;
                 return {
-                    x: (e.clientX - rect.left) / viewScale,
-                    y: (e.clientY - rect.top) / viewScale
+                    x: (e.clientX - rect.left) / (scaleX || 1),
+                    y: (e.clientY - rect.top) / (scaleY || 1)
                 };
             }
 
@@ -835,14 +840,35 @@
                 return null;
             }
 
+            function cancelCurrentDrag() {
+                if (drag.isDragging) {
+                    if (drag.pointerId !== null) {
+                        try { canvas.releasePointerCapture(drag.pointerId); } catch (_) {}
+                    }
+                    drag.isDragging = false;
+                    drag.target = null;
+                    drag.pointerId = null;
+                    canvas.style.cursor = 'default';
+                }
+            }
+
             canvas.addEventListener('pointerdown', (e) => {
+                activePointers.add(e.pointerId);
+
+                // 若偵測到第二根手指（雙指縮放），立即中止單指拖曳並交給瀏覽器縮放
+                if (activePointers.size > 1) {
+                    cancelCurrentDrag();
+                    return;
+                }
+
                 const pt = getWorldCoords(e);
                 const isTouch = e.pointerType === 'touch';
                 const hit = checkHit(pt.x, pt.y, isTouch);
                 if (hit) {
-                    canvas.setPointerCapture(e.pointerId);
+                    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
                     drag.isDragging = true;
                     drag.target = hit;
+                    drag.pointerId = e.pointerId;
                     drag.startX = pt.x;
                     drag.startY = pt.y;
                     if (hit !== 'pulleyL' && hit !== 'pulleyR') {
@@ -854,10 +880,16 @@
             });
 
             canvas.addEventListener('pointermove', (e) => {
+                // 多指操作時不執行單指拖曳
+                if (activePointers.size > 1) {
+                    cancelCurrentDrag();
+                    return;
+                }
+
                 const pt = getWorldCoords(e);
                 const isTouch = e.pointerType === 'touch';
 
-                if (drag.isDragging) {
+                if (drag.isDragging && drag.pointerId === e.pointerId) {
                     const deltaX = pt.x - drag.startX;
                     const deltaY = pt.y - drag.startY;
                     drag.startX = pt.x;
@@ -908,10 +940,12 @@
             });
 
             function endDrag(e) {
-                if (drag.isDragging) {
+                activePointers.delete(e.pointerId);
+                if (drag.isDragging && drag.pointerId === e.pointerId) {
                     const wasPulley = (drag.target === 'pulleyL' || drag.target === 'pulleyR');
                     drag.isDragging = false;
                     drag.target = null;
+                    drag.pointerId = null;
                     canvas.style.cursor = wasPulley ? 'ew-resize' : 'grab';
                     try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
                 }
